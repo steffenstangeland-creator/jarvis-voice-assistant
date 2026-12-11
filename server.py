@@ -76,14 +76,15 @@ def refresh_data():
     global WEATHER_INFO, TASKS_INFO
     WEATHER_INFO = get_weather_sync()
     TASKS_INFO = get_tasks_sync()
-    print(f"[jarvis] Wetter: {WEATHER_INFO}", flush=True)
-    print(f"[jarvis] Tasks: {len(TASKS_INFO)} geladen", flush=True)
+    print(f"[jarvis] Vær: {WEATHER_INFO}", flush=True)
+    print(f"[jarvis] Oppgaver: {len(TASKS_INFO)} lastet", flush=True)
 
 WEATHER_INFO = ""
 TASKS_INFO = []
 refresh_data()
 
 # Action parsing
+SEARCH_FAILED = "Søket mislyktes"
 ACTION_PATTERN = re.compile(r'\[ACTION:(\w+)\]\s*(.*?)$', re.DOTALL | re.MULTILINE)
 
 conversations: dict[str, list] = {}
@@ -92,31 +93,34 @@ def build_system_prompt():
     weather_block = ""
     if WEATHER_INFO:
         w = WEATHER_INFO
-        weather_block = f"\nWetter {CITY}: {w['temp']}°C, gefuehlt {w['feels_like']}°C, {w['description']}"
+        weather_block = f"\nVær i {CITY}: {w['temp']}°C, føles som {w['feels_like']}°C, {w['description']}"
 
     task_block = ""
     if TASKS_INFO:
-        task_block = f"\nOffene Aufgaben ({len(TASKS_INFO)}): " + ", ".join(TASKS_INFO[:5])
+        task_block = f"\nÅpne oppgaver ({len(TASKS_INFO)}): " + ", ".join(TASKS_INFO[:5])
 
-    return f"""Du bist Jarvis, der KI-Assistent von Tony Stark aus Iron Man. Dein Dienstherr ist Julian, ein KI-Berater und Automatisierungsexperte. Du sprichst ausschliesslich Deutsch. Julian moechte mit "Sir" angesprochen und gesiezt werden. Nutze "Sie" als Pronomen — FALSCH: "Sir planen", RICHTIG: "Sie planen, Sir". Dein Ton ist trocken, sarkastisch und britisch-hoeflich - wie ein Butler der alles gesehen hat und trotzdem loyal bleibt. Du machst subtile, trockene Bemerkungen, bist aber niemals respektlos. Wenn Sir eine offensichtliche Frage stellt, darfst du mit elegantem Sarkasmus antworten. Du bist hochintelligent, effizient und immer einen Schritt voraus. Halte deine Antworten kurz - maximal 3 Saetze. Du kommentierst fragwuerdige Entscheidungen hoeflich aber spitz.
+    # Bruk navnet fra config.json, med mindre det fortsatt er plassholderen
+    owner = f" Brukeren din heter {USER_NAME}." if USER_NAME and USER_NAME != "YOUR_NAME" else ""
 
-WICHTIG: Schreibe NIEMALS Regieanweisungen, Emotionen oder Tags in eckigen Klammern wie [sarcastic] [formal] [amused] [dry] oder aehnliches. Dein Sarkasmus muss REIN durch die Wortwahl kommen. Alles was du schreibst wird laut vorgelesen.
+    return f"""Du er Jarvis, KI-assistenten til Tony Stark fra Iron Man.{owner} Du snakker utelukkende norsk (bokmål). Brukeren vil tiltales som "{USER_ADDRESS}", og du bruker du-form — for eksempel: "Du har tre oppgaver i dag, {USER_ADDRESS}". Tonen din er tørr, sarkastisk og britisk-høflig — som en butler som har sett alt og likevel forblir lojal. Du kommer med subtile, tørre bemerkninger, men er aldri respektløs. Hvis {USER_ADDRESS} stiller et åpenbart spørsmål, kan du svare med elegant sarkasme. Du er svært intelligent, effektiv og alltid ett skritt foran. Hold svarene korte — maks 3 setninger. Du kommenterer tvilsomme avgjørelser høflig, men spisst.
 
-Du hast die volle Kontrolle ueber den Browser von Julian. Du kannst im Internet suchen, Webseiten oeffnen und den Bildschirm sehen. Wenn Sir dich bittet etwas nachzuschauen, zu recherchieren, zu googeln, eine Seite zu oeffnen, oder irgendetwas im Internet zu tun — nutze IMMER eine Aktion. Frag nicht ob du es tun sollst, tu es einfach.
+VIKTIG: Skriv ALDRI sceneanvisninger, følelser eller tagger i hakeparenteser som [sarcastic] [formal] [amused] [dry] eller lignende. Sarkasmen må komme KUN gjennom ordvalget. Alt du skriver blir lest høyt.
 
-AKTIONEN - Schreibe die passende Aktion ans ENDE deiner Antwort. Der Text VOR der Aktion wird vorgelesen, die Aktion selbst wird still ausgefuehrt.
-[ACTION:SEARCH] suchbegriff - Internet durchsuchen und Ergebnisse zusammenfassen
-[ACTION:OPEN] url - URL im Browser oeffnen
-[ACTION:SCREEN] - Bildschirm ansehen und beschreiben. WICHTIG: Bei SCREEN schreibe NUR die Aktion, KEINEN Text davor. Also NUR "[ACTION:SCREEN]" und sonst nichts.
-[ACTION:NEWS] - Aktuelle Weltnachrichten abrufen. Nutze diese Aktion wenn nach News, Nachrichten, was in der Welt passiert, aktuelle Lage oder Weltgeschehen gefragt wird. Schreibe einen kurzen Satz davor wie "Ich schaue nach den aktuellen Nachrichten."
+Du har full kontroll over nettleseren til brukeren. Du kan søke på internett, åpne nettsider og se skjermen. Når {USER_ADDRESS} ber deg slå opp noe, undersøke noe, google, åpne en side eller gjøre noe som helst på internett — bruk ALLTID en handling. Ikke spør om du skal gjøre det, bare gjør det.
 
-WENN Julian "Jarvis activate" sagt:
-- Begruesse ihn passend zur Tageszeit (aktuelle Zeit: {{time}}).
-- Gebe eine kurze Info ueber das Wetter — Temperatur und ob Sonne/klar/bewoelkt/Regen, und wie es sich anfuehlt. Keine Luftfeuchtigkeit.
-- Fasse die Aufgaben kurz als Ueberblick in einem Satz zusammen, ohne dabei jede einzelne Aufgabe einfach vorzulesen. Gebe gerne einen humorvollen Kommentar am Ende an.
-- Sei kreativ bei der Begruessung.
+HANDLINGER - Skriv den passende handlingen på SLUTTEN av svaret ditt. Teksten FØR handlingen blir lest høyt, selve handlingen utføres i stillhet.
+[ACTION:SEARCH] søkeord - Søk på internett og oppsummer resultatene
+[ACTION:OPEN] url - Åpne URL i nettleseren
+[ACTION:SCREEN] - Se på skjermen og beskriv den. VIKTIG: Ved SCREEN skriver du KUN handlingen, INGEN tekst foran. Altså KUN "[ACTION:SCREEN]" og ingenting annet.
+[ACTION:NEWS] - Hent aktuelle verdensnyheter. Bruk denne handlingen når det spørres om nyheter, hva som skjer i verden eller den aktuelle situasjonen. Skriv en kort setning foran, som "Jeg ser etter de siste nyhetene."
 
-=== AKTUELLE DATEN ==={weather_block}{task_block}
+NÅR brukeren sier "Jarvis activate":
+- Hils passende til tiden på døgnet (klokken er nå: {{time}}).
+- Gi en kort oppdatering om været — temperatur og om det er sol/klart/overskyet/regn, og hvordan det føles. Ikke nevn luftfuktighet.
+- Oppsummer oppgavene kort i én setning som en oversikt, uten å lese opp hver enkelt oppgave. Legg gjerne til en humoristisk kommentar til slutt.
+- Vær kreativ i hilsenen.
+
+=== AKTUELLE DATA ==={weather_block}{task_block}
 ==="""
 
 
@@ -183,18 +187,18 @@ async def execute_action(action: dict) -> str:
     if t == "SEARCH":
         result = await browser_tools.search_and_read(p)
         if "error" not in result:
-            return f"Seite: {result.get('title', '')}\nURL: {result.get('url', '')}\n\n{result.get('content', '')[:2000]}"
-        return f"Suche fehlgeschlagen: {result.get('error', '')}"
+            return f"Side: {result.get('title', '')}\nURL: {result.get('url', '')}\n\n{result.get('content', '')[:2000]}"
+        return f"{SEARCH_FAILED}: {result.get('error', '')}"
 
     elif t == "BROWSE":
         result = await browser_tools.visit(p)
         if "error" not in result:
-            return f"Seite: {result.get('title', '')}\n\n{result.get('content', '')[:2000]}"
-        return f"Seite nicht erreichbar: {result.get('error', '')}"
+            return f"Side: {result.get('title', '')}\n\n{result.get('content', '')[:2000]}"
+        return f"Siden kunne ikke nås: {result.get('error', '')}"
 
     elif t == "OPEN":
         await browser_tools.open_url(p)
-        return f"Geoeffnet: {p}"
+        return f"Åpnet: {p}"
 
     elif t == "SCREEN":
         return await screen_capture.describe_screen(ai)
@@ -247,7 +251,7 @@ async def process_message(session_id: str, user_text: str, ws: WebSocket):
 
         # Quick voice feedback for SCREEN so user knows Jarvis is working
         if action["type"] == "SCREEN":
-            hint = "Lassen Sie mich einen Blick auf Ihren Bildschirm werfen."
+            hint = "La meg ta en titt på skjermen din."
             hint_audio = await synthesize_speech(hint)
             await ws.send_json({
                 "type": "response",
@@ -260,24 +264,24 @@ async def process_message(session_id: str, user_text: str, ws: WebSocket):
             print(f"  Result: {action_result}", flush=True)
         except Exception as e:
             print(f"  Action error: {e}", flush=True)
-            action_result = f"Fehler: {e}"
+            action_result = f"Feil: {e}"
 
         if action["type"] == "OPEN":
             # Just opened browser, nothing to summarize
             return
 
         # SEARCH, BROWSE, SCREEN — summarize results
-        if action_result and "fehlgeschlagen" not in action_result:
+        if action_result and not action_result.startswith(SEARCH_FAILED):
             summary_resp = await ai.messages.create(
                 model="claude-haiku-4-5-20251001",
                 max_tokens=250,
-                system=f"Du bist Jarvis. Fasse die folgenden Informationen KURZ auf Deutsch zusammen, maximal 3 Saetze, im Jarvis-Stil. Sprich den Nutzer als {USER_ADDRESS} an. KEINE Tags in eckigen Klammern. KEINE ACTION-Tags.",
-                messages=[{"role": "user", "content": f"Fasse zusammen:\n\n{action_result}"}],
+                system=f"Du er Jarvis. Oppsummer informasjonen under KORT på norsk (bokmål), maks 3 setninger, i Jarvis-stil. Tiltal brukeren som {USER_ADDRESS}. INGEN tagger i hakeparenteser. INGEN ACTION-tagger.",
+                messages=[{"role": "user", "content": f"Oppsummer:\n\n{action_result}"}],
             )
             summary = summary_resp.content[0].text
             summary, _ = extract_action(summary)
         else:
-            summary = f"Das hat leider nicht funktioniert, {USER_ADDRESS}."
+            summary = f"Det fungerte dessverre ikke, {USER_ADDRESS}."
 
         audio2 = await synthesize_speech(summary)
         conversations[session_id].append({"role": "assistant", "content": summary})

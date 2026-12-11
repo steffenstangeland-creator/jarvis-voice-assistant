@@ -37,7 +37,7 @@ async def describe_screen(anthropic_client) -> str:
                 },
                 {
                     "type": "text",
-                    "text": "Beschreibe kurz auf Deutsch was auf diesem Bildschirm zu sehen ist. Maximal 2-3 Saetze. Nenne die wichtigsten offenen Programme und Inhalte.",
+                    "text": "Beskriv kort på norsk (bokmål) hva som vises på denne skjermen. Maks 2-3 setninger. Nevn de viktigste åpne programmene og innholdet.",
                 },
             ],
         }],

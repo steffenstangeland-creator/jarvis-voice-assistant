@@ -75,7 +75,7 @@ async def search_and_read(query: str) -> dict:
             """)
             return {"title": title, "url": url, "content": text[:3000]}
         else:
-            return {"title": "Keine Ergebnisse", "url": search_url, "content": "Keine Ergebnisse gefunden."}
+            return {"title": "Ingen resultater", "url": search_url, "content": "Fant ingen resultater."}
     except Exception as e:
         return {"error": str(e), "url": query}
     finally:
@@ -119,9 +119,9 @@ async def fetch_news() -> str:
         text = await page.evaluate("() => document.body.innerText")
         # Extract the news sections
         content = text[:4000]
-        return f"World Monitor Nachrichten:\n{content}"
+        return f"Nyheter fra World Monitor:\n{content}"
     except Exception as e:
-        return f"News konnten nicht geladen werden: {e}"
+        return f"Nyhetene kunne ikke lastes: {e}"
     finally:
         pass  # Keep page open so user can see it
 
